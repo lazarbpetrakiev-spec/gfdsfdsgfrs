@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>SUPERSONIC GOOSE — WebXR Flight Combat</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Desktop Live HUD -->
+  <div id="hud" class="hud hidden" aria-live="polite">
+    <div class="hud-top">
+      <div class="hud-top-left">
+        <div class="hud-card thrust-card">
+          <div class="hud-label">THRUST</div>
+          <div id="hud-thrust" class="hud-thrust-value">50%</div>
+        </div>
+        <div class="hud-card">
+          <div class="hud-label">SCORE</div>
+          <div id="hud-score" class="hud-value">0</div>
+        </div>
+      </div>
+      <div class="hud-card hud-mode-card">
+        <div class="hud-label">FLIGHT MODE</div>
+        <div id="hud-mode" class="hud-mode-badge mode-normal">NORMAL</div>
+      </div>
+      <div class="hud-card">
+        <div class="hud-label">GEESE DOWN</div>
+        <div id="hud-kills" class="hud-value">0</div>
+      </div>
+    </div>
+
+    <div class="crosshair" id="crosshair">
+      <div class="crosshair-ring"></div>
+      <div class="crosshair-dot"></div>
+    </div>
+
+    <div id="hit-flash" class="hit-flash"></div>
+    <div id="sonic-flash" class="sonic-flash"></div>
+
+    <div class="hud-bottom">
+      <div class="hud-card speed-card">
+        <div class="hud-label">AIRSPEED</div>
+        <div class="speed-row">
+          <span id="hud-speed" class="hud-value-lg">180</span>
+          <span class="hud-unit">km/h</span>
+          <span id="hud-mach" class="hud-mach">MACH 0.15</span>
+        </div>
+        <div class="speed-bar-bg">
+          <div id="hud-speed-bar" class="speed-bar-fill"></div>
+        </div>
+      </div>
+
+      <div class="hud-card weapon-card">
+        <div class="hud-label">LASER EYES</div>
+        <div id="hud-weapon" class="hud-weapon-status ready">READY</div>
+        <div class="weapon-bar-bg">
+          <div id="hud-weapon-bar" class="weapon-bar-fill"></div>
+        </div>
+      </div>
+
+      <div class="hud-card quick-actions">
+        <button id="btn-hud-vr" class="btn btn-vr btn-sm" type="button">ENTER VR</button>
+        <button id="btn-hud-pause" class="btn btn-secondary btn-sm" type="button">PAUSE (ESC)</button>
+      </div>
+    </div>
+
+    <div class="hud-hint">
+      W/S: Throttle (0-100%) &bull; Shift: 110% Supersonic &bull; A/D: Roll &bull; Q/E or Left/Right: Turn &bull; Mouse / Up-Down: Pitch &bull; Click / F: Laser &bull; R: Barrel Roll &bull; L: Loop &bull; H: HONK!
+    </div>
+  </div>
+
+  <!-- Start Screen Overlay -->
+  <div id="start-screen" class="overlay">
+    <div class="panel start-panel">
+      <div class="badge-pill">WEBXR &bull; META QUEST 3 &amp; DESKTOP</div>
+      <h1 class="game-title">SUPERSONIC<br /><span>GOOSE</span></h1>
+      <p class="subtitle">
+        Become an absurdly fast, laser-eyed waterfowl. Break the sound barrier, pull barrel rolls, and vaporize rogue enemy geese!
+      </p>
+
+      <div class="menu-buttons">
+        <button id="btn-start" class="btn btn-primary btn-lg" type="button">START GAME</button>
+        <button id="btn-enter-vr" class="btn btn-vr btn-lg" type="button">ENTER VR</button>
+        <button id="btn-controls" class="btn btn-secondary" type="button">CONTROLS &amp; SETTINGS</button>
+      </div>
+
+      <div id="vr-status" class="vr-status">Checking WebXR availability...</div>
+    </div>
+  </div>
+
+  <!-- Controls & Settings Modal -->
+  <div id="controls-screen" class="overlay hidden">
+    <div class="panel controls-panel">
+      <h2>CONTROLS &amp; COMFORT</h2>
+
+      <div class="controls-grid">
+        <div class="controls-col">
+          <h3>META QUEST 3 (WebXR)</h3>
+          <ul>
+            <li><strong>Right Trigger:</strong> Fire Eye Lasers (hold for rapid)</li>
+            <li><strong>Right Grip:</strong> Supersonic Boost</li>
+            <li><strong>Right Thumbstick:</strong> Flight Direction / Turn</li>
+            <li><strong>Left Thumbstick:</strong> Pitch &amp; Yaw</li>
+            <li><strong>Left Trigger:</strong> Alt Laser Fire</li>
+            <li><strong>Left Grip:</strong> Barrel Roll Dodge</li>
+            <li><strong>A / X Button:</strong> Vertical Loop</li>
+            <li><strong>B / Y Button:</strong> Goose HONK! / Pause</li>
+          </ul>
+        </div>
+        <div class="controls-col">
+          <h3>DESKTOP BROWSER</h3>
+          <ul>
+            <li><strong>W / S:</strong> Increase / Decrease Throttle (0% - 100%)</li>
+            <li><strong>Shift (Hold):</strong> 110% Thrust (Supersonic Mode!)</li>
+            <li><strong>A / D:</strong> Manual Roll Left / Right</li>
+            <li><strong>Q / E or Left / Right:</strong> Turn Left / Right</li>
+            <li><strong>Mouse Move or Up / Down:</strong> Pitch &amp; Smooth Steer</li>
+            <li><strong>Left Click / F:</strong> Fire Lasers (hold)</li>
+            <li><strong>R:</strong> Barrel Roll &bull; <strong>L:</strong> Vertical Loop</li>
+            <li><strong>H:</strong> HONK! &bull; <strong>Esc:</strong> Pause</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="settings-box">
+        <label class="setting-row">
+          <span>Turn Sensitivity (<span id="val-sens">1.0</span>x)</span>
+          <input id="opt-sens" type="range" min="0.4" max="2.0" step="0.1" value="1.0" />
+        </label>
+        <label class="setting-row">
+          <span>VR Comfort Mode (Steady Horizon &amp; Peripheral FX)</span>
+          <input id="opt-comfort" type="checkbox" checked />
+        </label>
+        <label class="setting-row">
+          <span>Invert Flight Pitch</span>
+          <input id="opt-invert" type="checkbox" />
+        </label>
+        <label class="setting-row">
+          <span>Sound Effects</span>
+          <input id="opt-sound" type="checkbox" checked />
+        </label>
+      </div>
+
+      <div class="menu-buttons row">
+        <button id="btn-controls-back" class="btn btn-primary" type="button">BACK</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Menu Overlay -->
+  <div id="pause-screen" class="overlay hidden">
+    <div class="panel pause-panel">
+      <h2>FLIGHT PAUSED</h2>
+      <div class="pause-stats">
+        <div>Score: <strong id="pause-score">0</strong></div>
+        <div>Geese Destroyed: <strong id="pause-kills">0</strong></div>
+      </div>
+
+      <div class="settings-box">
+        <label class="setting-row">
+          <span>Turn Sensitivity (<span id="val-pause-sens">1.0</span>x)</span>
+          <input id="opt-pause-sens" type="range" min="0.4" max="2.0" step="0.1" value="1.0" />
+        </label>
+        <label class="setting-row">
+          <span>VR Comfort Mode</span>
+          <input id="opt-pause-comfort" type="checkbox" checked />
+        </label>
+        <label class="setting-row">
+          <span>Invert Flight Pitch</span>
+          <input id="opt-pause-invert" type="checkbox" />
+        </label>
+      </div>
+
+      <div class="menu-buttons">
+        <button id="btn-resume" class="btn btn-primary" type="button">RESUME FLIGHT</button>
+        <button id="btn-restart" class="btn btn-secondary" type="button">RESTART</button>
+        <button id="btn-pause-vr" class="btn btn-vr" type="button">ENTER VR</button>
+        <button id="btn-quit" class="btn btn-danger" type="button">MAIN MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
